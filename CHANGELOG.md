@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- Fixed descriptions by `toText()` that did not match the rule:
+  - Positions counted from the end other than the last were all written as "last".
+    `BYDAY=-2FR` is now "2nd to last Friday".
+  - Weekly rules with an interval lost their days if these were Monday to Friday
+    or the whole week. With `BYSETPOS`, they were written as "every weekday" or
+    "every day" although the position is one in each week.
+  - `FREQ=MINUTELY;BYHOUR=9` named the minute of `DTSTART` ("at 9:30 AM") although
+    it has every minute of that hour. `SECONDLY` rules did the same.
+  - `BYSECOND` was left out next to `BYMINUTE`, and `COUNT` next to `UNTIL`.
+  - `FREQ=HOURLY;BYSECOND=10` did not mention the minute, which `DTSTART` sets.
+  - Negative `BYWEEKNO` values were written as "week -1". They are now "the last
+    week of the year".
+  - Leap months (`BYMONTH=5L`) were blank, and months of other calendars had
+    Gregorian names. They are now numbered ("month 5L").
+  - `UNTIL` was written as its date in its own time zone instead of the rule's.
+  - Chinese and Cantonese did not say whether a number was a week, a minute or a second.
+  - Monday to Friday was written as "every day of the week" in Spanish, Hindi and
+    Arabic, and with words that can include Saturday in German or Sunday in Hebrew.
+  - The last weekday had the wrong case in German and the wrong word order in Arabic
+    and Hebrew.
+
 ## 2.3.2 (2026-12-14)
 
 - Fixed yearly rules with `BYWEEKNO` losing matching dates in early January

@@ -27,9 +27,17 @@ interface LocaleData {
     day_of_month: string;
     day_of_year: string;
     in_week: string;
+    /** Written after the numbers, in languages where in_week does not name the unit. */
+    week_suffix?: string;
+    /** Around the weeks that are counted from the end of the year. */
+    in_the_week: string;
+    week_of_year: string;
     at: string;
     at_minute: string;
     at_second: string;
+    /** Written after the numbers, in languages where at_minute and at_second do not name the unit. */
+    minute_suffix?: string;
+    second_suffix?: string;
     until: string;
     for: string;
     time: string;
@@ -43,10 +51,18 @@ interface LocaleData {
     date: string;
     dates: string;
     and: string;
-    last: string;
     starting_from: string;
   };
+  /** Negative numbers count from the end: -1 is the last, -2 the one before it. */
   ordinal?: (n: number) => string;
+  /** The ordinal of a week that is counted from the end, where it differs from `ordinal`. */
+  weekOrdinal?: (n: number) => string;
+  /** "last Friday", where this is not the ordinal followed by the weekday. */
+  nthWeekday?: (n: number, weekday: string) => string;
+  /** "month 5L", for months that have no name. The default is the unit followed by the number. */
+  numberedMonth?: (month: string) => string;
+  /** Pairs of words that are contracted when they meet, such as "le avant-" to "l'avant-". */
+  contractions?: Array<[separate: string, contracted: string]>;
 }
 
 const en: LocaleData = {
@@ -83,6 +99,8 @@ const en: LocaleData = {
     day_of_month: 'day of the month',
     day_of_year: 'day of the year',
     in_week: 'in week',
+    in_the_week: 'in the',
+    week_of_year: 'week of the year',
     at: 'at',
     at_minute: 'at minute',
     at_second: 'at second',
@@ -99,7 +117,6 @@ const en: LocaleData = {
     date: 'date',
     dates: 'dates',
     and: 'and',
-    last: 'last',
     starting_from: 'starting from',
   },
   ordinal: (n: number) => {
@@ -112,9 +129,26 @@ const en: LocaleData = {
           : abs % 10 === 3 && abs % 100 !== 13
             ? 'rd'
             : 'th';
-    return n < 0 ? `last` : `${abs}${suffix}`;
+    return n === -1 ? 'last' : n < 0 ? `${abs}${suffix} to last` : `${abs}${suffix}`;
   },
 };
+
+/** "vorletzten" is the second to last, "drittletzten" the third to last, and so on. */
+const germanFromEnd = [
+  '',
+  '',
+  'vor',
+  'dritt',
+  'viert',
+  'fünft',
+  'sechst',
+  'siebt',
+  'acht',
+  'neunt',
+  'zehnt',
+  'elft',
+  'zwölft',
+];
 
 const de: LocaleData = {
   weekdayNames: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
@@ -143,13 +177,16 @@ const de: LocaleData = {
   },
   words: {
     every: 'jede/n/s',
-    weekday: 'Werktag',
+    // Not "Werktag", which includes Saturday
+    weekday: 'Tag von Montag bis Freitag',
     on: 'am',
     in: 'im',
     on_the: 'am',
     day_of_month: 'Tag des Monats',
     day_of_year: 'Tag des Jahres',
     in_week: 'in Kalenderwoche',
+    in_the_week: 'in der',
+    week_of_year: 'Woche des Jahres',
     at: 'um',
     at_minute: 'in Minute',
     at_second: 'in Sekunde',
@@ -166,14 +203,16 @@ const de: LocaleData = {
     date: 'Datum',
     dates: 'Daten',
     and: 'und',
-    last: 'letzter',
     starting_from: 'beginnend am',
   },
   ordinal: (n: number) => {
-    if (n < 0) return 'letzten';
+    if (n === -1) return 'letzten';
+    if (n < 0) return `${germanFromEnd[-n] ?? `${-n}.-`}letzten`;
     return `${Math.abs(n)}.`;
   },
 };
+
+const spanishFromEnd = [undefined, 'último', 'penúltimo', 'antepenúltimo'];
 
 const es: LocaleData = {
   weekdayNames: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'],
@@ -202,13 +241,15 @@ const es: LocaleData = {
   },
   words: {
     every: 'cada',
-    weekday: 'día de la semana',
+    weekday: 'día de lunes a viernes',
     on: 'en',
     in: 'en',
     on_the: 'el',
     day_of_month: 'día del mes',
     day_of_year: 'día del año',
     in_week: 'en la semana',
+    in_the_week: 'en la',
+    week_of_year: 'semana del año',
     at: 'a las',
     at_minute: 'en el minuto',
     at_second: 'en el segundo',
@@ -225,10 +266,13 @@ const es: LocaleData = {
     date: 'fecha',
     dates: 'fechas',
     and: 'y',
-    last: 'último',
     starting_from: 'a partir de',
   },
-  ordinal: (n: number) => (n < 0 ? 'último' : `${Math.abs(n)}º`),
+  ordinal: (n: number) => (n > 0 ? `${n}º` : (spanishFromEnd[-n] ?? `${-n}º por el final`)),
+  weekOrdinal: (n: number) => (spanishFromEnd[-n] ? `${spanishFromEnd[-n]!.slice(0, -1)}a` : `${-n}ª por el final`),
+  nthWeekday: (n: number, weekday: string) =>
+    n < -3 ? `${-n}º ${weekday} por el final` : `${es.ordinal!(n)} ${weekday}`,
+  numberedMonth: (month: string) => `el mes ${month}`,
 };
 
 const hi: LocaleData = {
@@ -258,13 +302,15 @@ const hi: LocaleData = {
   },
   words: {
     every: 'हर',
-    weekday: 'सप्ताह का दिन',
+    weekday: 'सोमवार से शुक्रवार',
     on: 'को',
     in: 'में',
     on_the: 'को',
     day_of_month: 'महीने का दिन',
     day_of_year: 'साल का दिन',
     in_week: 'सप्ताह',
+    in_the_week: 'साल के',
+    week_of_year: 'सप्ताह में',
     at: 'पर',
     at_minute: 'मिनट पर',
     at_second: 'सेकंड पर',
@@ -281,10 +327,13 @@ const hi: LocaleData = {
     date: 'तारीख',
     dates: 'तारीखें',
     and: 'और',
-    last: 'आखिरी',
     starting_from: 'से शुरू',
   },
-  ordinal: (n: number) => (n < 0 ? 'आखिरी' : `${Math.abs(n)}वां`),
+  ordinal: (n: number) => {
+    if (n === -1) return 'आखिरी';
+    if (n > 0) return `${n}वां`;
+    return `${-n}${{2: 'रा', 3: 'रा', 4: 'था', 6: 'ठा'}[-n] ?? 'वां'} अंतिम`;
+  },
 };
 
 const yue: LocaleData = {
@@ -308,9 +357,14 @@ const yue: LocaleData = {
     day_of_month: '月的日子',
     day_of_year: '年的日子',
     in_week: '第',
+    week_suffix: '週',
+    in_the_week: '在全年',
+    week_of_year: '週',
     at: '在',
     at_minute: '在第',
     at_second: '在第',
+    minute_suffix: '分鐘',
+    second_suffix: '秒',
     until: '直到',
     for: '共',
     time: '次',
@@ -324,10 +378,13 @@ const yue: LocaleData = {
     date: '日期',
     dates: '日期',
     and: '和',
-    last: '最後',
     starting_from: '由',
   },
-  ordinal: (n: number) => (n < 0 ? '最後' : `第${Math.abs(n)}`),
+  ordinal: (n: number) => (n === -1 ? '最後' : n < 0 ? `倒數第${-n}` : `第${n}`),
+  weekOrdinal: (n: number) => (n === -1 ? '最後一' : `倒數第${-n}`),
+  nthWeekday: (n: number, weekday: string) =>
+    n === -1 ? `最後一個 ${weekday}` : n < 0 ? `倒數第${-n}個 ${weekday}` : `第${n} ${weekday}`,
+  numberedMonth: (month: string) => `${month}月`,
 };
 
 const ar: LocaleData = {
@@ -357,13 +414,15 @@ const ar: LocaleData = {
   },
   words: {
     every: 'كل',
-    weekday: 'يوم من أيام الأسبوع',
+    weekday: 'يوم من الاثنين إلى الجمعة',
     on: 'في',
     in: 'في',
     on_the: 'في الـ',
     day_of_month: 'يوم من الشهر',
     day_of_year: 'يوم من السنة',
     in_week: 'في الأسبوع',
+    in_the_week: 'في الأسبوع',
+    week_of_year: 'من السنة',
     at: 'عند',
     at_minute: 'في الدقيقة',
     at_second: 'في الثانية',
@@ -380,11 +439,10 @@ const ar: LocaleData = {
     date: 'تاريخ',
     dates: 'تواريخ',
     and: 'و',
-    last: 'الأخير',
     starting_from: 'ابتداءً من',
   },
   ordinal: (n: number) => {
-    if (n < 0) return 'الأخير';
+    if (n === -1) return 'الأخير';
     const abs = Math.abs(n);
     const map: Record<number, string> = {
       1: 'الأول',
@@ -401,7 +459,16 @@ const ar: LocaleData = {
       12: 'الثاني عشر',
       13: 'الثالث عشر',
     };
-    return map[abs] || abs.toString();
+    const position = map[abs] || abs.toString();
+    if (n === -2) return 'قبل الأخير';
+    return n < 0 ? `${position} من الآخر` : position;
+  },
+  // Counted from the end, the ordinal follows the weekday and agrees with it. Only Friday is feminine.
+  nthWeekday: (n: number, weekday: string) => {
+    if (n > 0) return `${ar.ordinal!(n)} ${weekday}`;
+    const position = ar.ordinal!(n);
+    if (weekday !== 'الجمعة') return `${weekday} ${position}`;
+    return `${weekday} ${position.replace(/(ال(?!آخر)\S+|عشر)(?!\S)/g, '$1ة')}`;
   },
 };
 
@@ -432,13 +499,16 @@ const he: LocaleData = {
   },
   words: {
     every: 'כל',
-    weekday: 'יום חול',
+    // Not "יום חול", which is any day but Saturday
+    weekday: 'יום משני עד שישי',
     on: 'ב',
     in: 'ב',
     on_the: 'ב',
     day_of_month: 'יום בחודש',
     day_of_year: 'יום בשנה',
     in_week: 'בשבוע',
+    in_the_week: 'בשבוע',
+    week_of_year: 'בשנה',
     at: 'בשעה',
     at_minute: 'בדקה',
     at_second: 'בשניה',
@@ -455,11 +525,10 @@ const he: LocaleData = {
     date: 'תאריך',
     dates: 'תאריכים',
     and: 'ו',
-    last: 'אחרון',
     starting_from: 'החל מ',
   },
   ordinal: (n: number) => {
-    if (n < 0) return 'אחרון';
+    if (n === -1) return 'אחרון';
     const abs = Math.abs(n);
     const map: Record<number, string> = {
       1: 'ראשון',
@@ -476,8 +545,17 @@ const he: LocaleData = {
       12: 'שנים עשר',
       13: 'שלושה עשר',
     };
-    return map[abs] || abs.toString();
+    const position = map[abs] || abs.toString();
+    if (n === -2) return 'לפני אחרון';
+    return n < 0 ? `${position} מהסוף` : position;
   },
+  weekOrdinal: (n: number) => {
+    if (n === -2) return 'לפני האחרון';
+    return n < -13 ? `ה-${-n} מהסוף` : `ה${he.ordinal!(n)}`;
+  },
+  // Counted from the end, the ordinal follows the weekday
+  nthWeekday: (n: number, weekday: string) =>
+    n > 0 ? `${he.ordinal!(n)} ${weekday}` : `${weekday} ${he.weekOrdinal!(n)}`,
 };
 
 const zh: LocaleData = {
@@ -501,9 +579,14 @@ const zh: LocaleData = {
     day_of_month: '月的日子',
     day_of_year: '年的日子',
     in_week: '第',
+    week_suffix: '周',
+    in_the_week: '在全年',
+    week_of_year: '周',
     at: '在',
     at_minute: '在第',
     at_second: '在第',
+    minute_suffix: '分钟',
+    second_suffix: '秒',
     until: '直到',
     for: '共',
     time: '次',
@@ -517,10 +600,13 @@ const zh: LocaleData = {
     date: '日期',
     dates: '日期',
     and: '和',
-    last: '最后',
     starting_from: '从',
   },
-  ordinal: (n: number) => (n < 0 ? '最后' : `第${Math.abs(n)}`),
+  ordinal: (n: number) => (n === -1 ? '最后' : n < 0 ? `倒数第${-n}` : `第${n}`),
+  weekOrdinal: (n: number) => (n === -1 ? '最后一' : `倒数第${-n}`),
+  nthWeekday: (n: number, weekday: string) =>
+    n === -1 ? `最后一个 ${weekday}` : n < 0 ? `倒数第${-n}个 ${weekday}` : `第${n} ${weekday}`,
+  numberedMonth: (month: string) => `${month}月`,
 };
 
 const fr: LocaleData = {
@@ -557,6 +643,8 @@ const fr: LocaleData = {
     day_of_month: 'jour du mois',
     day_of_year: "jour de l'année",
     in_week: 'dans la semaine',
+    in_the_week: 'dans la',
+    week_of_year: "semaine de l'année",
     at: 'à',
     at_minute: 'à la minute',
     at_second: 'à la seconde',
@@ -573,15 +661,24 @@ const fr: LocaleData = {
     date: 'date',
     dates: 'dates',
     and: 'et',
-    last: 'dernier',
     starting_from: 'à partir du',
   },
   ordinal: (n: number) => {
     const abs = Math.abs(n);
-    if (n < 0) return 'dernier';
+    if (n === -1) return 'dernier';
+    if (n === -2) return 'avant-dernier';
+    if (n < 0) return `${abs}e avant la fin`;
     if (abs === 1) return '1er';
     return `${abs}e`;
   },
+  weekOrdinal: (n: number) => (n > -3 ? fr.ordinal!(n).replace('dernier', 'dernière') : fr.ordinal!(n)),
+  nthWeekday: (n: number, weekday: string) =>
+    n < -2 ? `${-n}e ${weekday} avant la fin` : `${fr.ordinal!(n)} ${weekday}`,
+  numberedMonth: (month: string) => `le mois ${month}`,
+  contractions: [
+    ['dans la avant-', "dans l'avant-"],
+    ['le avant-', "l'avant-"],
+  ],
 };
 
 const ALL_LOCALES: Record<string, LocaleData> = {en, de, es, hi, yue, ar, he, zh, fr};
@@ -613,11 +710,15 @@ function defaultOrdinal(n: number): string {
         : abs % 10 === 3 && abs % 100 !== 13
           ? 'rd'
           : 'th';
-  return n < 0 ? `last` : `${abs}${suffix}`;
+  return n === -1 ? 'last' : n < 0 ? `${abs}${suffix} to last` : `${abs}${suffix}`;
 }
 
 function ordinal(n: number, locale: LocaleData): string {
   return locale.ordinal ? locale.ordinal(n) : defaultOrdinal(n);
+}
+
+function nthWeekday(n: number, weekday: string, locale: LocaleData): string {
+  return locale.nthWeekday ? locale.nthWeekday(n, weekday) : `${ordinal(n, locale)} ${weekday}`;
 }
 
 function list(arr: (string | number)[], mapFn: (x: string | number) => string = (x) => `${x}`, final: string): string {
@@ -635,11 +736,18 @@ function formatByDayToken(tok: string | number, locale: LocaleData): string {
   const idx = weekdayIndexByToken[weekday];
   const name = locale.weekdayNames[idx!];
   if (ord === 0) return name!;
-  if (ord === -1) return `${locale.words.last} ${name}`;
-  return `${ordinal(ord, locale)} ${name}`;
+  return nthWeekday(ord, name!, locale);
 }
 
-function formatTime(_zdt: TemporalZonedDateTime, locale: string, hour: number, minute: number, second: number): string {
+/** `digits` is the least number of units to write: 2 also writes a zero minute, 3 also a zero second. */
+function formatTime(
+  _zdt: TemporalZonedDateTime,
+  locale: string,
+  hour: number,
+  minute: number,
+  second: number,
+  digits = 1,
+): string {
   // Format via Intl directly (not Temporal's toLocaleString, whose option
   // handling differs between implementations) so output is identical
   // whether the native Temporal or the polyfill is active.
@@ -648,8 +756,8 @@ function formatTime(_zdt: TemporalZonedDateTime, locale: string, hour: number, m
     timeZone: 'UTC',
   };
 
-  if (second) options.second = '2-digit';
-  if (second || minute) options.minute = '2-digit';
+  if (second || digits > 2) options.second = '2-digit';
+  if (second || minute || digits > 1) options.minute = '2-digit';
 
   const sample = new Date(Date.UTC(2000, 0, 1, hour, minute, second));
 
@@ -683,16 +791,31 @@ function tzAbbreviation(zdt: TemporalZonedDateTime, locale: string): string {
   return tzPart?.value || zdt.timeZoneId;
 }
 
-function formatLocalizedDate(zdt: TemporalZonedDateTime, locale: string): string {
+function formatLocalizedDate(zdt: TemporalZonedDateTime, timeZone: string, locale: string): string {
   // Format via Intl directly (not Temporal's toLocaleString) so output is
   // identical whether the native Temporal or the polyfill is active.
-  const options: Intl.DateTimeFormatOptions = {dateStyle: 'long', timeZone: zdt.timeZoneId};
+  const options: Intl.DateTimeFormatOptions = {dateStyle: 'long', timeZone};
   const sample = new Date(zdt.epochMilliseconds);
   try {
     return new Intl.DateTimeFormat(locale, options).format(sample);
   } catch {
     return new Intl.DateTimeFormat('en', options).format(sample);
   }
+}
+
+/** Whether the months of an RSCALE calendar are those of `monthNames`. */
+function hasGregorianMonths(rscale: string | undefined): boolean {
+  return !rscale || ['GREGORIAN', 'GREGORY', 'ISO8601'].includes(rscale.toUpperCase());
+}
+
+/**
+ * Months of other calendars and leap months such as "5L" have no name here, so their number is
+ * written. The month can also be a code, such as "M05L".
+ */
+function formatMonth(month: string | number, rscale: string | undefined, locale: LocaleData): string {
+  const number = `${month}`.replace(/^M0?/i, '');
+  const name = hasGregorianMonths(rscale) ? locale.monthNames[Number(number) - 1] : undefined;
+  return name ?? locale.numberedMonth?.(number) ?? `${locale.units.month.singular} ${number}`;
 }
 
 export interface ToTextOptions {
@@ -733,8 +856,14 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
 
   const textByDay = byDay ?? (freq === 'WEEKLY' ? [weekdayTokenFromZdt(opts.dtstart)] : undefined);
   const textByHour = byHour ?? (shouldDefaultTime ? [opts.dtstart.hour] : undefined);
-  const textByMinute = textByHour ? (byMinute ?? [opts.dtstart.minute]) : byMinute;
-  const textBySecond = textByHour ? (bySecond ?? [opts.dtstart.second]) : bySecond;
+  // DTSTART only fixes the units that the frequency does not step through: a MINUTELY rule
+  // with BYHOUR=9 has every minute from 9:00 to 9:59, whichever minute DTSTART is in.
+  const everyMinute = freq === 'MINUTELY' || freq === 'SECONDLY';
+  const everySecond = freq === 'SECONDLY';
+  const minutesInTime = textByHour && (byMinute ?? (everyMinute ? undefined : [opts.dtstart.minute]));
+  const secondsInTime = minutesInTime && (bySecond ?? (everySecond ? undefined : [opts.dtstart.second]));
+  // For these rules "9 AM" is the whole hour, so the single minute or second is written as 9:00
+  const timeDigits = everySecond && secondsInTime ? 3 : everyMinute && minutesInTime ? 2 : 1;
 
   const parts: string[] = [data.words.every];
 
@@ -749,6 +878,8 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
   }[freq] as keyof LocaleData['units'];
   const base = data.units[baseKey];
 
+  // BYSETPOS selects from the days of a week, so the text has to say "every week"
+  const canNameDays = freq === 'WEEKLY' && interval === 1 && !bySetPos;
   const daysNormalized = textByDay?.map((d) => d.toUpperCase());
   const isWeekdays =
     daysNormalized &&
@@ -759,9 +890,9 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
     daysNormalized.length === allowedWeekdays.length &&
     allowedWeekdays.every((d) => daysNormalized.includes(d));
 
-  if (freq === 'WEEKLY' && interval === 1 && isWeekdays) {
+  if (canNameDays && isWeekdays) {
     parts.push(data.words.weekday);
-  } else if (freq === 'WEEKLY' && interval === 1 && isEveryday) {
+  } else if (canNameDays && isEveryday) {
     parts.push(data.units.day.singular);
   } else {
     if (interval !== 1) {
@@ -771,12 +902,8 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
     }
   }
 
-  if (freq === 'WEEKLY' && textByDay && !isWeekdays && !isEveryday) {
-    parts.push(
-      data.words.on,
-      list(textByDay, (t) => formatByDayToken(t, data), data.words.and),
-    );
-  } else if (textByDay && freq !== 'WEEKLY') {
+  const daysInFrequency = canNameDays && (isWeekdays || isEveryday);
+  if (textByDay && !daysInFrequency) {
     parts.push(
       data.words.on,
       list(textByDay, (t) => formatByDayToken(t, data), data.words.and),
@@ -786,7 +913,7 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
   if (byMonth) {
     parts.push(
       data.words.in,
-      list(byMonth, (m) => data.monthNames[(m as number) - 1]!, data.words.and),
+      list(byMonth, (m) => formatMonth(m, opts.rscale, data), data.words.and),
     );
   }
 
@@ -807,37 +934,53 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
   }
 
   if (byWeekNo) {
-    parts.push(
-      data.words.in_week,
-      list(byWeekNo, (n) => n.toString(), data.words.and),
-    );
+    const weeks = byWeekNo.filter((n) => n > 0);
+    const weeksFromEnd = byWeekNo.filter((n) => n < 0);
+    if (weeks.length) {
+      parts.push(data.words.in_week, list(weeks, undefined, data.words.and));
+      if (data.words.week_suffix) parts.push(data.words.week_suffix);
+    }
+    if (weeksFromEnd.length) {
+      const weekOrdinal = data.weekOrdinal ?? ((n: number) => ordinal(n, data));
+      if (weeks.length) parts.push(data.words.and);
+      parts.push(
+        data.words.in_the_week,
+        list(weeksFromEnd, (n) => weekOrdinal(n as number), data.words.and),
+        data.words.week_of_year,
+      );
+    }
   }
 
   if (textByHour) {
-    const minutes = textByMinute ?? [0];
-    const seconds = textBySecond ?? [0];
     const times = textByHour.flatMap((h) =>
-      minutes.flatMap((m) => seconds.map((s) => formatTime(opts.dtstart, dateLocale, h, m, s))),
+      (minutesInTime ?? [0]).flatMap((m) =>
+        (secondsInTime ?? [0]).map((s) => formatTime(opts.dtstart, dateLocale, h, m, s, timeDigits)),
+      ),
     );
     parts.push(data.words.at, list(times, undefined, data.words.and));
     if (!options.excludeTzAbbreviation) parts.push(tzAbbreviation(opts.dtstart, dateLocale));
   }
 
-  if (!textByHour && textByMinute) {
-    parts.push(data.words.at_minute, list(textByMinute, undefined, data.words.and));
+  // "every hour at second 10" would leave out that DTSTART fixes the minute
+  const minutes = byMinute ?? (freq === 'HOURLY' && bySecond ? [opts.dtstart.minute] : undefined);
+  if (minutes && !minutesInTime) {
+    parts.push(data.words.at_minute, list(minutes, undefined, data.words.and));
+    if (data.words.minute_suffix) parts.push(data.words.minute_suffix);
   }
 
-  if (!textByHour && !textByMinute && textBySecond) {
-    parts.push(data.words.at_second, list(textBySecond, undefined, data.words.and));
+  if (bySecond && !secondsInTime) {
+    parts.push(data.words.at_second, list(bySecond, undefined, data.words.and));
+    if (data.words.second_suffix) parts.push(data.words.second_suffix);
   }
 
   if (options.includeDtstart) {
-    parts.push(data.words.starting_from, formatLocalizedDate(opts.dtstart, dateLocale));
+    parts.push(data.words.starting_from, formatLocalizedDate(opts.dtstart, opts.dtstart.timeZoneId, dateLocale));
   }
 
   if (until) {
-    parts.push(data.words.until, formatLocalizedDate(until, dateLocale));
-  } else if (count !== undefined) {
+    parts.push(data.words.until, formatLocalizedDate(until, opts.dtstart.timeZoneId, dateLocale));
+  }
+  if (count !== undefined && count !== Infinity) {
     parts.push(data.words.for, count.toString(), count === 1 ? data.words.time : data.words.times);
   }
 
@@ -873,5 +1016,7 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
     parts.push(`(RSCALE=${rscale}${skip ? `;SKIP=${skip}` : ''})`);
   }
 
-  return parts.join(' ');
+  let text = parts.join(' ');
+  for (const [separate, contracted] of data.contractions ?? []) text = text.split(separate).join(contracted);
+  return text;
 }
