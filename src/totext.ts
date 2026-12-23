@@ -30,6 +30,9 @@ interface LocaleData {
     at: string;
     at_minute: string;
     at_second: string;
+    /** Written after the numbers, in languages where at_minute and at_second do not name the unit. */
+    minute_suffix?: string;
+    second_suffix?: string;
     until: string;
     for: string;
     time: string;
@@ -46,6 +49,7 @@ interface LocaleData {
     last: string;
     starting_from: string;
   };
+  /** Negative numbers count from the end: -1 is the last, -2 the one before it. */
   ordinal?: (n: number) => string;
 }
 
@@ -112,7 +116,7 @@ const en: LocaleData = {
           : abs % 10 === 3 && abs % 100 !== 13
             ? 'rd'
             : 'th';
-    return n < 0 ? `last` : `${abs}${suffix}`;
+    return n === -1 ? 'last' : n < 0 ? `${abs}${suffix} to last` : `${abs}${suffix}`;
   },
 };
 
@@ -170,7 +174,8 @@ const de: LocaleData = {
     starting_from: 'beginnend am',
   },
   ordinal: (n: number) => {
-    if (n < 0) return 'letzten';
+    if (n === -1) return 'letzten';
+    if (n < 0) return `${-n}.-letzten`;
     return `${Math.abs(n)}.`;
   },
 };
@@ -228,7 +233,7 @@ const es: LocaleData = {
     last: 'último',
     starting_from: 'a partir de',
   },
-  ordinal: (n: number) => (n < 0 ? 'último' : `${Math.abs(n)}º`),
+  ordinal: (n: number) => (n === -1 ? 'último' : n < 0 ? `${-n}º último` : `${n}º`),
 };
 
 const hi: LocaleData = {
@@ -284,7 +289,7 @@ const hi: LocaleData = {
     last: 'आखिरी',
     starting_from: 'से शुरू',
   },
-  ordinal: (n: number) => (n < 0 ? 'आखिरी' : `${Math.abs(n)}वां`),
+  ordinal: (n: number) => (n === -1 ? 'आखिरी' : n < 0 ? `आखिरी से ${-n}वां` : `${n}वां`),
 };
 
 const yue: LocaleData = {
@@ -311,6 +316,8 @@ const yue: LocaleData = {
     at: '在',
     at_minute: '在第',
     at_second: '在第',
+    minute_suffix: '分鐘',
+    second_suffix: '秒',
     until: '直到',
     for: '共',
     time: '次',
@@ -327,7 +334,7 @@ const yue: LocaleData = {
     last: '最後',
     starting_from: '由',
   },
-  ordinal: (n: number) => (n < 0 ? '最後' : `第${Math.abs(n)}`),
+  ordinal: (n: number) => (n === -1 ? '最後' : n < 0 ? `倒數第${-n}` : `第${n}`),
 };
 
 const ar: LocaleData = {
@@ -384,7 +391,7 @@ const ar: LocaleData = {
     starting_from: 'ابتداءً من',
   },
   ordinal: (n: number) => {
-    if (n < 0) return 'الأخير';
+    if (n === -1) return 'الأخير';
     const abs = Math.abs(n);
     const map: Record<number, string> = {
       1: 'الأول',
@@ -401,7 +408,8 @@ const ar: LocaleData = {
       12: 'الثاني عشر',
       13: 'الثالث عشر',
     };
-    return map[abs] || abs.toString();
+    const position = map[abs] || abs.toString();
+    return n < 0 ? `${position} من النهاية` : position;
   },
 };
 
@@ -459,7 +467,7 @@ const he: LocaleData = {
     starting_from: 'החל מ',
   },
   ordinal: (n: number) => {
-    if (n < 0) return 'אחרון';
+    if (n === -1) return 'אחרון';
     const abs = Math.abs(n);
     const map: Record<number, string> = {
       1: 'ראשון',
@@ -476,7 +484,8 @@ const he: LocaleData = {
       12: 'שנים עשר',
       13: 'שלושה עשר',
     };
-    return map[abs] || abs.toString();
+    const position = map[abs] || abs.toString();
+    return n < 0 ? `${position} מהסוף` : position;
   },
 };
 
@@ -504,6 +513,8 @@ const zh: LocaleData = {
     at: '在',
     at_minute: '在第',
     at_second: '在第',
+    minute_suffix: '分钟',
+    second_suffix: '秒',
     until: '直到',
     for: '共',
     time: '次',
@@ -520,7 +531,7 @@ const zh: LocaleData = {
     last: '最后',
     starting_from: '从',
   },
-  ordinal: (n: number) => (n < 0 ? '最后' : `第${Math.abs(n)}`),
+  ordinal: (n: number) => (n === -1 ? '最后' : n < 0 ? `倒数第${-n}` : `第${n}`),
 };
 
 const fr: LocaleData = {
@@ -578,7 +589,8 @@ const fr: LocaleData = {
   },
   ordinal: (n: number) => {
     const abs = Math.abs(n);
-    if (n < 0) return 'dernier';
+    if (n === -1) return 'dernier';
+    if (n < 0) return `${abs}e dernier`;
     if (abs === 1) return '1er';
     return `${abs}e`;
   },
@@ -613,7 +625,7 @@ function defaultOrdinal(n: number): string {
         : abs % 10 === 3 && abs % 100 !== 13
           ? 'rd'
           : 'th';
-  return n < 0 ? `last` : `${abs}${suffix}`;
+  return n === -1 ? 'last' : n < 0 ? `${abs}${suffix} to last` : `${abs}${suffix}`;
 }
 
 function ordinal(n: number, locale: LocaleData): string {
@@ -639,7 +651,15 @@ function formatByDayToken(tok: string | number, locale: LocaleData): string {
   return `${ordinal(ord, locale)} ${name}`;
 }
 
-function formatTime(_zdt: TemporalZonedDateTime, locale: string, hour: number, minute: number, second: number): string {
+/** `digits` is the least number of units to write: 2 also writes a zero minute, 3 also a zero second. */
+function formatTime(
+  _zdt: TemporalZonedDateTime,
+  locale: string,
+  hour: number,
+  minute: number,
+  second: number,
+  digits = 1,
+): string {
   // Format via Intl directly (not Temporal's toLocaleString, whose option
   // handling differs between implementations) so output is identical
   // whether the native Temporal or the polyfill is active.
@@ -648,8 +668,8 @@ function formatTime(_zdt: TemporalZonedDateTime, locale: string, hour: number, m
     timeZone: 'UTC',
   };
 
-  if (second) options.second = '2-digit';
-  if (second || minute) options.minute = '2-digit';
+  if (second || digits > 2) options.second = '2-digit';
+  if (second || minute || digits > 1) options.minute = '2-digit';
 
   const sample = new Date(Date.UTC(2000, 0, 1, hour, minute, second));
 
@@ -683,16 +703,27 @@ function tzAbbreviation(zdt: TemporalZonedDateTime, locale: string): string {
   return tzPart?.value || zdt.timeZoneId;
 }
 
-function formatLocalizedDate(zdt: TemporalZonedDateTime, locale: string): string {
+function formatLocalizedDate(zdt: TemporalZonedDateTime, timeZone: string, locale: string): string {
   // Format via Intl directly (not Temporal's toLocaleString) so output is
   // identical whether the native Temporal or the polyfill is active.
-  const options: Intl.DateTimeFormatOptions = {dateStyle: 'long', timeZone: zdt.timeZoneId};
+  const options: Intl.DateTimeFormatOptions = {dateStyle: 'long', timeZone};
   const sample = new Date(zdt.epochMilliseconds);
   try {
     return new Intl.DateTimeFormat(locale, options).format(sample);
   } catch {
     return new Intl.DateTimeFormat('en', options).format(sample);
   }
+}
+
+/** Whether the months of an RSCALE calendar are those of `monthNames`. */
+function hasGregorianMonths(rscale: string | undefined): boolean {
+  return !rscale || ['GREGORIAN', 'GREGORY', 'ISO8601'].includes(rscale.toUpperCase());
+}
+
+/** Months of other calendars and leap months such as "5L" have no name here, so their number is written. */
+function formatMonth(month: string | number, rscale: string | undefined, locale: LocaleData): string {
+  const name = typeof month === 'number' && hasGregorianMonths(rscale) ? locale.monthNames[month - 1] : undefined;
+  return name ?? `${locale.units.month.singular} ${month}`;
 }
 
 export interface ToTextOptions {
@@ -733,8 +764,14 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
 
   const textByDay = byDay ?? (freq === 'WEEKLY' ? [weekdayTokenFromZdt(opts.dtstart)] : undefined);
   const textByHour = byHour ?? (shouldDefaultTime ? [opts.dtstart.hour] : undefined);
-  const textByMinute = textByHour ? (byMinute ?? [opts.dtstart.minute]) : byMinute;
-  const textBySecond = textByHour ? (bySecond ?? [opts.dtstart.second]) : bySecond;
+  // DTSTART only fixes the units that the frequency does not step through: a MINUTELY rule
+  // with BYHOUR=9 has every minute from 9:00 to 9:59, whichever minute DTSTART is in.
+  const everyMinute = freq === 'MINUTELY' || freq === 'SECONDLY';
+  const everySecond = freq === 'SECONDLY';
+  const minutesInTime = textByHour && (byMinute ?? (everyMinute ? undefined : [opts.dtstart.minute]));
+  const secondsInTime = minutesInTime && (bySecond ?? (everySecond ? undefined : [opts.dtstart.second]));
+  // For these rules "9 AM" is the whole hour, so the single minute or second is written as 9:00
+  const timeDigits = everySecond && secondsInTime ? 3 : everyMinute && minutesInTime ? 2 : 1;
 
   const parts: string[] = [data.words.every];
 
@@ -771,12 +808,8 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
     }
   }
 
-  if (freq === 'WEEKLY' && textByDay && !isWeekdays && !isEveryday) {
-    parts.push(
-      data.words.on,
-      list(textByDay, (t) => formatByDayToken(t, data), data.words.and),
-    );
-  } else if (textByDay && freq !== 'WEEKLY') {
+  const daysInFrequency = freq === 'WEEKLY' && interval === 1 && (isWeekdays || isEveryday);
+  if (textByDay && !daysInFrequency) {
     parts.push(
       data.words.on,
       list(textByDay, (t) => formatByDayToken(t, data), data.words.and),
@@ -786,7 +819,7 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
   if (byMonth) {
     parts.push(
       data.words.in,
-      list(byMonth, (m) => data.monthNames[(m as number) - 1]!, data.words.and),
+      list(byMonth, (m) => formatMonth(m, opts.rscale, data), data.words.and),
     );
   }
 
@@ -814,30 +847,33 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
   }
 
   if (textByHour) {
-    const minutes = textByMinute ?? [0];
-    const seconds = textBySecond ?? [0];
     const times = textByHour.flatMap((h) =>
-      minutes.flatMap((m) => seconds.map((s) => formatTime(opts.dtstart, dateLocale, h, m, s))),
+      (minutesInTime ?? [0]).flatMap((m) =>
+        (secondsInTime ?? [0]).map((s) => formatTime(opts.dtstart, dateLocale, h, m, s, timeDigits)),
+      ),
     );
     parts.push(data.words.at, list(times, undefined, data.words.and));
     if (!options.excludeTzAbbreviation) parts.push(tzAbbreviation(opts.dtstart, dateLocale));
   }
 
-  if (!textByHour && textByMinute) {
-    parts.push(data.words.at_minute, list(textByMinute, undefined, data.words.and));
+  if (byMinute && !minutesInTime) {
+    parts.push(data.words.at_minute, list(byMinute, undefined, data.words.and));
+    if (data.words.minute_suffix) parts.push(data.words.minute_suffix);
   }
 
-  if (!textByHour && !textByMinute && textBySecond) {
-    parts.push(data.words.at_second, list(textBySecond, undefined, data.words.and));
+  if (bySecond && !secondsInTime) {
+    parts.push(data.words.at_second, list(bySecond, undefined, data.words.and));
+    if (data.words.second_suffix) parts.push(data.words.second_suffix);
   }
 
   if (options.includeDtstart) {
-    parts.push(data.words.starting_from, formatLocalizedDate(opts.dtstart, dateLocale));
+    parts.push(data.words.starting_from, formatLocalizedDate(opts.dtstart, opts.dtstart.timeZoneId, dateLocale));
   }
 
   if (until) {
-    parts.push(data.words.until, formatLocalizedDate(until, dateLocale));
-  } else if (count !== undefined) {
+    parts.push(data.words.until, formatLocalizedDate(until, opts.dtstart.timeZoneId, dateLocale));
+  }
+  if (count !== undefined && count !== Infinity) {
     parts.push(data.words.for, count.toString(), count === 1 ? data.words.time : data.words.times);
   }
 
