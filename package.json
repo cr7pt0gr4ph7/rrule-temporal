@@ -15,6 +15,11 @@
       "types": "./dist/totext.d.ts",
       "import": "./dist/totext.js",
       "require": "./dist/totext.cjs"
+    },
+    "./fromtext": {
+      "types": "./dist/fromtext.d.ts",
+      "import": "./dist/fromtext.js",
+      "require": "./dist/fromtext.cjs"
     }
   },
   "scripts": {

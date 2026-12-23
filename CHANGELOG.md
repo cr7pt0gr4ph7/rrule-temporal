@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added `fromText()`, exported from `rrule-temporal/fromtext`, which parses a
+  description written by `toText()` back into a rule in all supported languages.
+  Text written with the `lossless` option restores an equivalent rule without any
+  options.
 - Added the `lossless` option to `toText()`. It writes the exact start with its time
   zone, the time of `UNTIL`, and each additional and excluded date.
 - Fixed descriptions by `toText()` that did not match the rule:

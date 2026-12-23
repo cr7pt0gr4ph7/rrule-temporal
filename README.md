@@ -170,7 +170,7 @@ toText(rule);             // uses the runtime locale, defaults to English
 toText(rule, "es");      // Spanish description
 toText(rule, "en", { includeDtstart: true }); // include "starting from <DTSTART date>"
 toText(rule, "en", { excludeTzAbbreviation: true }); // omit timezone abbreviation in the output
-toText(rule, "en", { lossless: true }); // write every detail, see below
+toText(rule, "en", { lossless: true }); // write every detail, so that fromText() can restore the rule
 toText(rule);
 // "every day for 3 times"
 
@@ -225,6 +225,54 @@ defining the `TOTEXT_LANGS` environment variable (read from `process.env`),
 e.g. `TOTEXT_LANGS=en,es,ar`. When this environment variable is unavailable
 (such as in browser builds where `process` is undefined) all languages are
 included by default.
+
+### Parsing the text back into a rule
+
+`fromText` is the inverse of `toText`. It reads the wording that `toText`
+writes, in any of its languages, and returns an `RRuleTemporal`. Pass the locale
+that the text was written in.
+
+```typescript
+import { fromText } from "rrule-temporal/fromtext";
+
+const rule = fromText("every week on Sunday at 10 AM UTC starting from January 5, 2025", "en");
+rule.toString();
+// "DTSTART;TZID=UTC:20250105T100000\nRRULE:FREQ=WEEKLY;BYDAY=SU"
+
+fromText("cada 2 días durante 5 veces", "es");
+fromText("every day at 9 AM CST", "en", { tzid: "America/Chicago" });
+```
+
+Letter case and white space do not matter. Any other wording throws an error
+that names the part it could not read; this is not a general natural-language parser.
+
+#### Restoring the same rule
+
+Text written with [`lossless: true`](#writing-every-detail) has everything that
+`fromText` needs to return an equivalent rule:
+
+```typescript
+fromText(toText(rule, "en", { lossless: true }), "en");
+```
+
+Rule parts that `DTSTART` already implies, such as `BYHOUR=9` with a start at
+9 AM, can be written out or left out in the restored rule.
+
+#### Parsing other descriptions
+
+Without `lossless`, supply what the text does not contain as options:
+
+| Option | When to use it |
+| ------ | -------------- |
+| `dtstart` | To set the exact start. Otherwise the rule starts on the "starting from" date (`includeDtstart` in `toText`) or today, at the earliest time in the text or midnight. |
+| `tzid` | Required without `dtstart` when the text has the abbreviation of a zone other than UTC, since "CST" or "GMT+1" does not identify one. Defaults to UTC. |
+| `rDate`, `exDate` | Required when the text only has the number of additional or excluded dates. |
+
+Some details are then lost:
+
+- `UNTIL` is written as a date, and read as the end of that day in the rule's time zone.
+- The time of `DTSTART` is only written as far as it sets the time of the occurrences. "every hour"
+  is read as starting at midnight.
 
 ### Invalid recurrence dates and times
 
@@ -333,6 +381,7 @@ Notes
 | `previous(before?, inclusive?)` | Previous occurrence before a date. |
 | `toString()` | Convert the rule back into `DTSTART` and `RRULE` lines. An `allDay` rule, such as one read from a `VALUE=DATE` `DTSTART`, keeps `DTSTART`, `UNTIL`, `RDATE` and `EXDATE` as DATE values. |
 | `toText(rule, locale?, options?)` | Human readable description (`en`, `es`, `hi`, `yue`, `ar`, `he`, `zh`, `fr`). Options: `{ includeDtstart?: boolean, excludeTzAbbreviation?: boolean, lossless?: boolean }`. |
+| `fromText(text, locale?, options?)` | Create a rule from a description written by `toText()`. Options: `{ dtstart?, tzid?, rDate?, exDate? }`. |
 | `options()` | Return the normalized options object. |
 
 ## Benchmarks
