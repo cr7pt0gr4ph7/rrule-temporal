@@ -61,9 +61,9 @@ export interface ToTextOptions {
   /** Leave out the time zone abbreviation after times. */
   excludeTzAbbreviation?: boolean;
   /**
-   * Write everything that toString() does, so that the text identifies the rule: DTSTART with
-   * its time and the time zone identifier (instead of an abbreviation), the time of UNTIL, and
-   * each additional and excluded date.
+   * Write everything that toString() does, so that fromText() can restore an equivalent rule
+   * from the text alone: DTSTART with its time and the time zone identifier (instead of an
+   * abbreviation), the time of UNTIL, and each additional and excluded date.
    */
   lossless?: boolean;
 }

@@ -2,7 +2,7 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["src/index.ts", "src/totext.ts"],
+  entry: ["src/index.ts", "src/totext.ts", "src/fromtext.ts"],
   format: ["cjs", "esm"],
   dts: true,
 
