@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the `lossless` option to `toText()`. It writes the exact start with its time
+  zone, the time of `UNTIL`, and each additional and excluded date.
 - Fixed descriptions by `toText()` that did not match the rule:
   - Positions counted from the end other than the last were all written as "last".
     `BYDAY=-2FR` is now "2nd to last Friday".

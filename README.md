@@ -170,6 +170,7 @@ toText(rule);             // uses the runtime locale, defaults to English
 toText(rule, "es");      // Spanish description
 toText(rule, "en", { includeDtstart: true }); // include "starting from <DTSTART date>"
 toText(rule, "en", { excludeTzAbbreviation: true }); // omit timezone abbreviation in the output
+toText(rule, "en", { lossless: true }); // write every detail, see below
 toText(rule);
 // "every day for 3 times"
 
@@ -187,6 +188,21 @@ toText(weekly);
 toText(weekly, "es");
 // "cada semana en domingo a las 10 AM UTC"
 ```
+
+### Writing every detail
+
+By default, `toText` leaves out details such as the exact start and which dates are
+excluded. With `lossless: true` it writes everything that `toString()` does, except
+fractions of a second:
+
+```typescript
+toText(rule, "en", { lossless: true });
+// "every week on Monday at 9:30 AM starting from January 6, 2025 at 9:30 AM America/Chicago
+//  until March 31, 2025 at 5 PM excluding 1 date (January 13, 2025 at 9:30 AM)"
+```
+
+All-day rules have dates without times. A time that a clock change repeats is
+followed by its UTC offset if it is the later one ("1:30 AM -06:00").
 
 ### `toText` supported languages
 
@@ -316,7 +332,7 @@ Notes
 | `next(after?, inclusive?)` | Next occurrence after a given date. |
 | `previous(before?, inclusive?)` | Previous occurrence before a date. |
 | `toString()` | Convert the rule back into `DTSTART` and `RRULE` lines. An `allDay` rule, such as one read from a `VALUE=DATE` `DTSTART`, keeps `DTSTART`, `UNTIL`, `RDATE` and `EXDATE` as DATE values. |
-| `toText(rule, locale?, options?)` | Human readable description (`en`, `es`, `hi`, `yue`, `ar`, `he`, `zh`, `fr`). Options: `{ includeDtstart?: boolean, excludeTzAbbreviation?: boolean }`. |
+| `toText(rule, locale?, options?)` | Human readable description (`en`, `es`, `hi`, `yue`, `ar`, `he`, `zh`, `fr`). Options: `{ includeDtstart?: boolean, excludeTzAbbreviation?: boolean, lossless?: boolean }`. |
 | `options()` | Return the normalized options object. |
 
 ## Benchmarks

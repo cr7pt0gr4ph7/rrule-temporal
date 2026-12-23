@@ -819,8 +819,38 @@ function formatMonth(month: string | number, rscale: string | undefined, locale:
 }
 
 export interface ToTextOptions {
+  /** Add the date of DTSTART. */
   includeDtstart?: boolean;
+  /** Leave out the time zone abbreviation after times. */
   excludeTzAbbreviation?: boolean;
+  /**
+   * Write everything that toString() does, so that the text identifies the rule: DTSTART with
+   * its time and the time zone identifier (instead of an abbreviation), the time of UNTIL, and
+   * each additional and excluded date.
+   */
+  lossless?: boolean;
+}
+
+interface MomentContext {
+  timeZone: string;
+  allDay: boolean;
+  locale: string;
+  data: LocaleData;
+}
+
+/**
+ * A date with its time in the rule's zone. Only the date is written for the start of a day in an
+ * all-day rule. A time that a clock change repeats has its UTC offset when it is the later one.
+ */
+function formatMoment(value: TemporalZonedDateTime, rule: MomentContext): string {
+  const {timeZone, allDay, locale, data} = rule;
+  const local = Temporal.Instant.fromEpochMilliseconds(value.epochMilliseconds).toZonedDateTimeISO(timeZone);
+  // Formatted as a UTC date, because Intl does not support offset time zones such as +05:30 everywhere
+  const date = formatLocalizedDate(local.toPlainDate().toZonedDateTime('UTC'), 'UTC', locale);
+  if (allDay && local.equals(local.startOfDay())) return date;
+  const time = formatTime(value, locale, local.hour, local.minute, local.second);
+  const isDefaultOffset = local.toPlainDateTime().toZonedDateTime(timeZone).equals(local);
+  return `${date} ${data.words.at} ${time}${isDefaultOffset ? '' : ` ${local.offset}`}`;
 }
 
 export function toText(input: RRuleTemporal | string, locale?: string, options: ToTextOptions = {}): string {
@@ -848,6 +878,13 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
     rDate,
     exDate,
   } = opts;
+
+  const timeZone = opts.dtstart.timeZoneId;
+  // allDay only takes effect when DTSTART is the start of its day
+  const allDay = opts.allDay === true && opts.dtstart.equals(opts.dtstart.startOfDay());
+  const context: MomentContext = {timeZone, allDay, locale: dateLocale, data};
+  const moment = (value: TemporalZonedDateTime) => formatMoment(value, context);
+  const moments = (values: TemporalZonedDateTime[]) => (options.lossless ? [`(${values.map(moment).join('; ')})`] : []);
 
   const dayOrLarger = freq === 'YEARLY' || freq === 'MONTHLY' || freq === 'WEEKLY' || freq === 'DAILY';
   const hasExplicitTime = Boolean(byHour || byMinute || bySecond);
@@ -958,7 +995,7 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
       ),
     );
     parts.push(data.words.at, list(times, undefined, data.words.and));
-    if (!options.excludeTzAbbreviation) parts.push(tzAbbreviation(opts.dtstart, dateLocale));
+    if (!options.excludeTzAbbreviation && !options.lossless) parts.push(tzAbbreviation(opts.dtstart, dateLocale));
   }
 
   // "every hour at second 10" would leave out that DTSTART fixes the minute
@@ -973,12 +1010,14 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
     if (data.words.second_suffix) parts.push(data.words.second_suffix);
   }
 
-  if (options.includeDtstart) {
-    parts.push(data.words.starting_from, formatLocalizedDate(opts.dtstart, opts.dtstart.timeZoneId, dateLocale));
+  if (options.lossless) {
+    parts.push(data.words.starting_from, moment(opts.dtstart), timeZone);
+  } else if (options.includeDtstart) {
+    parts.push(data.words.starting_from, formatLocalizedDate(opts.dtstart, timeZone, dateLocale));
   }
 
   if (until) {
-    parts.push(data.words.until, formatLocalizedDate(until, opts.dtstart.timeZoneId, dateLocale));
+    parts.push(data.words.until, options.lossless ? moment(until) : formatLocalizedDate(until, timeZone, dateLocale));
   }
   if (count !== undefined && count !== Infinity) {
     parts.push(data.words.for, count.toString(), count === 1 ? data.words.time : data.words.times);
@@ -1002,11 +1041,17 @@ export function toText(input: RRuleTemporal | string, locale?: string, options: 
       data.words.with,
       `${rDate.length}`,
       rDate.length === 1 ? data.words.additional_date : data.words.additional_dates,
+      ...moments(rDate),
     );
   }
 
   if (exDate && exDate.length) {
-    parts.push(data.words.excluding, `${exDate.length}`, exDate.length === 1 ? data.words.date : data.words.dates);
+    parts.push(
+      data.words.excluding,
+      `${exDate.length}`,
+      exDate.length === 1 ? data.words.date : data.words.dates,
+      ...moments(exDate),
+    );
   }
 
   // Mention RSCALE/SKIP explicitly when present (language-agnostic annotation)
