@@ -32,21 +32,26 @@ describe('toText describes the rule accurately', () => {
   });
 
   test.each([
-    ['de', 'am 2.-letzten Freitag'],
-    ['es', 'en 2º último viernes'],
-    ['hi', 'को आखिरी से 2वां शुक्रवार'],
-    ['yue', '在 倒數第2 星期五'],
-    ['ar', 'في الثاني من النهاية الجمعة'],
-    ['he', 'ב שני מהסוף יום שישי'],
-    ['zh', '在 倒数第2 星期五'],
-    ['fr', 'le 2e dernier vendredi'],
+    ['de', 'am vorletzten Freitag'],
+    ['es', 'en penúltimo viernes'],
+    ['hi', 'को 2रा अंतिम शुक्रवार'],
+    ['yue', '在 倒數第2個 星期五'],
+    ['ar', 'في الجمعة قبل الأخيرة'],
+    ['he', 'ב יום שישי לפני האחרון'],
+    ['zh', '在 倒数第2个 星期五'],
+    ['fr', "l'avant-dernier vendredi"],
   ])('second to last in %s', (locale, expected) => {
     expect(describeRule('FREQ=MONTHLY;BYDAY=-2FR', locale)).toContain(expected);
   });
 
   test('Chinese names the unit of minutes and seconds', () => {
     expect(describeRule('FREQ=HOURLY;BYMINUTE=5', 'zh')).toBe('每 小时 在第 5 分钟');
-    expect(describeRule('FREQ=HOURLY;BYSECOND=5', 'yue')).toBe('每 小時 在第 5 秒');
+    expect(describeRule('FREQ=HOURLY;BYSECOND=5', 'yue')).toBe('每 小時 在第 30 分鐘 在第 5 秒');
+  });
+
+  test('month codes have the names or numbers of their months', () => {
+    expect(describeRule('FREQ=YEARLY;BYMONTH=M01,M12')).toBe('every year in January and December at 9:30 AM');
+    expect(describeRule('RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=M05L')).toContain('in month 5L');
   });
 
   test('UNTIL is a date in the time zone of the rule', () => {
